@@ -45,5 +45,8 @@
   "dependencies": {
     "9remote": "^2.0.34",
     "wrangler": "^4.73.0"
+  },
+  "overrides": {
+    "mdast-util-gfm-autolink-literal": "2.0.1"
   }
 }
