@@ -11,7 +11,7 @@ import { fileURLToPath, parse } from "url";
 import chalk from "chalk";
 
 import { createRouter, jsonOk, jsonErr } from "./lib/router.js";
-import { STEP, browserFetch, PERMISSION_POLL_MS, NPM_REGISTRY_URL, hideDockIcon, MCP } from "./lib/constants.js";
+import { STEP, browserFetch, PERMISSION_POLL_MS, NPM_REGISTRY_URL, UPDATES_ENABLED, hideDockIcon, MCP } from "./lib/constants.js";
 import { initLogger, createLogger } from "./lib/logger.js";
 
 hideDockIcon();
@@ -130,6 +130,7 @@ function serveStatic(res, filePath, { frameable = false } = {}) {
 }
 
 async function checkForUpdate(currentVersion) {
+  if (!UPDATES_ENABLED) return;
   try {
     const res = await browserFetch(NPM_REGISTRY_URL);
     if (!res.ok) return;

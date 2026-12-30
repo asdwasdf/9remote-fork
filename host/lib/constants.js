@@ -9,6 +9,8 @@ export const PACKAGE_NAME = (typeof __PKG_NAME__ !== "undefined" && __PKG_NAME__
 // Registry override for local testing (Verdaccio). Falls back to public npm.
 export const NPM_REGISTRY_URL = process.env.NREMOTE_REGISTRY || `https://registry.npmjs.org/${PACKAGE_NAME}/latest`;
 export const NPM_INSTALL_SPEC = `${PACKAGE_NAME}@latest`;
+// Off for builds not published to npm: polling an unowned package name would install whoever claims it
+export const UPDATES_ENABLED = !(typeof __UPDATES_DISABLED__ !== "undefined" && __UPDATES_DISABLED__);
 
 // NREMOTE_HOME relocates the whole root (socket, daemon copy, snapshots) so a test
 // or a second instance can run without fighting the live host for the socket.

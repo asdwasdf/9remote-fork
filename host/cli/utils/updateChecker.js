@@ -4,7 +4,7 @@ import { fileURLToPath } from "url";
 import { spawn, execSync } from "child_process";
 import path from "path";
 import os from "os";
-import { browserFetch, NPM_REGISTRY_URL, NPM_INSTALL_SPEC, PACKAGE_NAME, PATHS } from "../../lib/constants.js";
+import { browserFetch, NPM_REGISTRY_URL, NPM_INSTALL_SPEC, PACKAGE_NAME, PATHS, UPDATES_ENABLED } from "../../lib/constants.js";
 import { killAll as killAllPids, getPidsDir } from "./pids.js";
 import { getCliEntry, getNodeBin, nodeBinEnvPrefix } from "./autostart.js";
 import { UPDATE } from "../config.js";
@@ -86,6 +86,7 @@ export function stopRunningInstances() {
 }
 
 export async function checkForUpdates() {
+  if (!UPDATES_ENABLED) return;
   try {
     const currentVersion = getCurrentVersion();
     if (!currentVersion) return;
@@ -110,6 +111,7 @@ export async function checkForUpdates() {
 }
 
 export async function checkLatestVersion() {
+  if (!UPDATES_ENABLED) return null;
   try {
     const currentVersion = getCurrentVersion();
     if (!currentVersion) return null;
@@ -128,7 +130,7 @@ export async function checkLatestVersion() {
 }
 
 export async function checkAndUpdate(skipUpdate = false) {
-  if (skipUpdate) return false;
+  if (skipUpdate || !UPDATES_ENABLED) return false;
 
   const currentVersion = getCurrentVersion();
   if (!currentVersion) return false;
@@ -323,6 +325,7 @@ function acquireUpdateLock() {
 }
 
 async function fetchLatestVersion() {
+  if (!UPDATES_ENABLED) return null;
   try {
     const res = await browserFetch(NPM_REGISTRY_URL, { signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT) });
     if (!res.ok) return null;

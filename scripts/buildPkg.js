@@ -55,6 +55,7 @@ const baseConfig = {
     "import.meta.url": "__importMetaUrl",
     "__CLI_VERSION__": JSON.stringify(VERSION),
     "__PKG_NAME__": JSON.stringify(PKG_NAME),
+    "__UPDATES_DISABLED__": JSON.stringify(process.env.NREMOTE_NO_UPDATE === "1"),
     "__DEFAULT_WORKER_URL__": JSON.stringify("https://9remote.cc"),
   },
 };
@@ -197,6 +198,7 @@ async function build() {
   copyDesktopBridge();
   copyMobileVendor();
   copyExtension();
+  fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(DIST_DIR, "LICENSE"));
 
   // Disabled: obfuscation triggers Defender false positive (Trojan:JS/NpmSteal)
   // console.log("\n🔒 Obfuscating bundles...");
