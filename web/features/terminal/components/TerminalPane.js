@@ -103,8 +103,9 @@ function TerminalPane({
 
   // Background image on the pane (empty pool falls back to theme background). The
   // key is published to useXTerm only when the image actually renders — otherwise
-  // the canvas would go transparent over nothing and paint black.
-  const bgSrc = backgroundSrc(paneBgKey, customBackgrounds);
+  // the canvas would go transparent over nothing and paint black. Dark only, like the
+  // canvas: in light mode it stays opaque and the image would leak out as a dark frame.
+  const bgSrc = theme === "dark" ? backgroundSrc(paneBgKey, customBackgrounds) : null;
 
   const { termRef, cwdRef, cwd, termReady, joining, doResize, reload, focus, stopMomentum, historyFetching } = useXTerm({
     bus: activeBus, sessionId, theme, terminalTheme, isVisible, isFocused, containerRef, mountDelay,
