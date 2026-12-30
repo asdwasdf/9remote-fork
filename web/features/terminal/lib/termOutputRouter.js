@@ -8,7 +8,7 @@ import { classifyLiveChunk, syncAfterReplay, GAP_DETECTED, GAP_STALE } from "@/f
 // deps:
 //   sessionId, term, writeBatcherRef
 //   gapFetch   — the createGapFetch() instance ({ handleGapChunk, queueLive, start })
-//   refs       — { joiningRef, joinQueueRef, lastSeqRef, lastOutputAtRef, outputTotalRef,
+//   refs       — { joiningRef, replayingRef, joinQueueRef, lastSeqRef, lastOutputAtRef, outputTotalRef,
 //                  awaitingTuiOutputRef, userAtTopRef, historyFetchingRef, historyHaveAtEmitRef,
 //                  historyTotalRef, historyMirrorRef, historyBytesRef, onPrefixSettledRef }
 //   setHistoryFetching — local loading-indicator setter
@@ -118,7 +118,10 @@ export function createOutputRouter({ sessionId, term, writeBatcherRef, gapFetch,
 
     // Join-replay packet (mode restore + tail): write immediately in arrival order. No mirror —
     // the tail is the post-reset baseline; mirroring would double-count it.
+    // The host broadcasts it to every viewer; one that did not ask already has this content, and
+    // re-parsing it would answer the app's old queries into the shell.
     if (payload.replay) {
+      if (!refs.replayingRef.current) return;
       const d = toChunk(data);
       writeBatcherRef.current?.write(d);
       writeBatcherRef.current?.flush();

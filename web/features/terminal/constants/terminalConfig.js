@@ -112,11 +112,16 @@ export const STRIP_ROTATE_MS = 5000;
 export const STRIP_FADE_MS = 250;
 export const STRIP_QUOTA_PIN_PCT = 90;
 
+export const CTRL_SLASH = "\x1f";
+
+// Loaded by app/css/fonts.css; the sample glyph is what document.fonts.load() must match on.
+export const ICON_FONT = { family: '"Symbols Nerd Font Mono"', sample: "\ue0b0" };
+
 export const TERMINAL_OPTIONS = {
   cursorBlink: true,
   fontSize: 12,
   fontSizeMobile: 12,
-  fontFamily: 'ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", "Noto Sans Mono", Menlo, Monaco, "Courier New", monospace',
+  fontFamily: `ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", "Noto Sans Mono", Menlo, Monaco, "Courier New", ${ICON_FONT.family}, monospace`,
   scrollback: 15000,
   convertEol: true,
   allowProposedApi: true,
@@ -277,6 +282,9 @@ export const isTerminalReport = (d) => typeof d === "string" && (
   /^\x1b\[[?>=][0-9;]*c$/.test(d) ||
   /^\x1b\[[0-9]+;[0-9]+R$/.test(d) ||
   /^\x1b\[0n$/.test(d) ||
+  /^\x1b\[\??[0-9;]+\$y$/.test(d) ||
+  /^\x1b\[\?[0-9]+u$/.test(d) ||
+  /^\x1bP/.test(d) ||
   /^\x1b\]\d+;/.test(d)
 );
 

@@ -13,11 +13,17 @@ import { STARTUP_CMD_DELAY_MS, JOIN_ACK_TIMEOUT_MS } from "@/features/terminal/c
 //   doResizeRef     — settle-debounce resize; join delegates size negotiation to it
 //   fireJoinRef     — receives the fireJoin(cols, rows) closure (called by doResize settle)
 //   refs            — { historyMirrorRef, historyBytesRef, historyTotalRef, historyFetchingRef,
-//                       userAtTopRef, joiningRef, joinClaimedRef, joinQueueRef, joinGenRef,
+//                       userAtTopRef, joiningRef, replayingRef, joinClaimedRef, joinQueueRef, joinGenRef,
 //                       lastSeqRef, cwdRef, setJoining }
 //   setCwd          — local reactive cwd setter
 export function createJoinSession({ bus, sessionId, term, fitAddon, writeBatcherRef, doResizeRef, fireJoinRef, refs, setCwd }) {
   let joinTimer = null;
+
+  // term.write() parses later, so replayed queries are answered after the ack — keep the
+  // report filter up until xterm has consumed everything written so far.
+  const endReplay = (gen) => term.write("", () => {
+    if (gen === refs.joinGenRef.current) refs.replayingRef.current = false;
+  });
 
   const doJoinSession = (isRejoin = false) => {
     // Reset history mirror — rejoin starts fresh with the tail replay.
@@ -38,6 +44,7 @@ export function createJoinSession({ bus, sessionId, term, fitAddon, writeBatcher
         ? { sessionId, cols, rows }
         : sessionId;
       refs.joiningRef.current = true;
+      refs.replayingRef.current = true;
       refs.setJoining(true);
       refs.joinQueueRef.current = [];
       const myGen = ++refs.joinGenRef.current;
@@ -60,6 +67,7 @@ export function createJoinSession({ bus, sessionId, term, fitAddon, writeBatcher
           writeChunked(term, d, refs.historyMirrorRef, refs.historyBytesRef, b);
         }
         b?.flush();
+        endReplay(myGen);
       }, JOIN_ACK_TIMEOUT_MS);
 
       bus.emit("joinSession", joinPayload, (result) => {
@@ -87,6 +95,7 @@ export function createJoinSession({ bus, sessionId, term, fitAddon, writeBatcher
               refs.lastSeqRef.current = Math.max(ackSeq ?? -1, queueTailSeq ?? -1);
             }
             b?.flush();
+            endReplay(myGen);
             refs.joiningRef.current = false;
             refs.joinClaimedRef.current = false; // the join is done — the recovery lane is free
             refs.setJoining(false);
@@ -113,6 +122,7 @@ export function createJoinSession({ bus, sessionId, term, fitAddon, writeBatcher
           refs.joinClaimedRef.current = false;
           refs.setJoining(false);
           refs.joinQueueRef.current = [];
+          endReplay(myGen);
           term.write(`\r\n\x1b[1;31mError: ${res.error || "Failed to join session"}\x1b[0m\r\n`);
         }
       });

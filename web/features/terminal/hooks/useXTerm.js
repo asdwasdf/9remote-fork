@@ -9,7 +9,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { ImageAddon } from "@xterm/addon-image";
 import { THEMES, resolveTerminalTheme } from "@/features/terminal/constants/themes";
 import { termLog } from "@/shared/utils/termLog";
-import { TERMINAL_OPTIONS, RENDERER, ADDONS, isUserTyping, isTerminalReport, MIN_COLS, MIN_ROWS, SETTLE_DEBOUNCE_MS, ORIENTATION_SETTLE_MS, RECOVER_DEBOUNCE_MS, PEEK_TIMEOUT_MS, QUIET_PROBE_AFTER_MS, QUIET_PROBE_POLL_MS, HISTORY_FETCH, applyTerminalBackground, effectiveFontSize } from "@/features/terminal/constants/terminalConfig";
+import { TERMINAL_OPTIONS, ICON_FONT, CTRL_SLASH, RENDERER, ADDONS, isUserTyping, isTerminalReport, MIN_COLS, MIN_ROWS, SETTLE_DEBOUNCE_MS, ORIENTATION_SETTLE_MS, RECOVER_DEBOUNCE_MS, PEEK_TIMEOUT_MS, QUIET_PROBE_AFTER_MS, QUIET_PROBE_POLL_MS, HISTORY_FETCH, applyTerminalBackground, effectiveFontSize } from "@/features/terminal/constants/terminalConfig";
 import { resetReconnectState, recoveryBusy } from "@/features/terminal/lib/reconnectState";
 import { createWriteBatcher } from "@/features/terminal/lib/termWriteBatcher";
 import { createGapFetch } from "@/features/terminal/lib/gapFetch";
@@ -264,6 +264,7 @@ export function useXTerm({ bus: propBus, sessionId, theme, terminalTheme, isVisi
   const prefixFragsRef = useRef(null);
   const lastSeqRef = useRef(null);
   const joiningRef = useRef(false);
+  const replayingRef = useRef(false);
   // Guards race window between recovery trigger and join emission
   const joinClaimedRef = useRef(false);
   const hardRejoinRef = useRef(null);
@@ -361,6 +362,18 @@ export function useXTerm({ bus: propBus, sessionId, theme, terminalTheme, isVisi
     fitAddonRef.current = fitAddon;
 
     term.open(containerRef.current);
+    // xterm has no mapping for Ctrl+/ and drops it; native terminals send 0x1f (vim/LazyVim bind it)
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.code !== "Slash" || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return true;
+      if (e.type === "keydown") { e.preventDefault(); term.input(CTRL_SLASH); }
+      return false;
+    });
+    // Glyphs drawn before the icon font arrives are cached as boxes — redraw once it is in
+    document.fonts?.load(`${term.options.fontSize}px ${ICON_FONT.family}`, ICON_FONT.sample).then((faces) => {
+      if (!faces.length || term._isDisposed) return;
+      term.clearTextureAtlas();
+      term.refresh(0, term.rows - 1);
+    }).catch(() => console.warn("Terminal icon font unavailable"));
     const cleanupImeFix = setupMacImeFix(term, containerRef.current);
     const cleanupMouseFix = setupMacMouseFix(term, containerRef.current);
 
@@ -581,7 +594,7 @@ export function useXTerm({ bus: propBus, sessionId, theme, terminalTheme, isVisi
     const { handleOutput } = createOutputRouter({
       sessionId, term, writeBatcherRef, gapFetch,
       refs: {
-        joiningRef, joinQueueRef, lastSeqRef, lastOutputAtRef, outputTotalRef,
+        joiningRef, replayingRef, joinQueueRef, lastSeqRef, lastOutputAtRef, outputTotalRef,
         awaitingTuiOutputRef, userAtTopRef, historyFetchingRef, historyHaveAtEmitRef,
         historyMirrorRef, historyBytesRef, prefixFragsRef, onPrefixSettledRef
       },
@@ -600,7 +613,7 @@ export function useXTerm({ bus: propBus, sessionId, theme, terminalTheme, isVisi
       bus, sessionId, term, fitAddon, writeBatcherRef, doResizeRef, fireJoinRef,
       refs: {
         historyMirrorRef, historyBytesRef, historyTotalRef, historyFetchingRef,
-        userAtTopRef, joiningRef, joinClaimedRef, joinQueueRef, joinGenRef, lastSeqRef, cwdRef, setJoining
+        userAtTopRef, joiningRef, replayingRef, joinClaimedRef, joinQueueRef, joinGenRef, lastSeqRef, cwdRef, setJoining
       },
       setCwd
     });
@@ -714,7 +727,7 @@ export function useXTerm({ bus: propBus, sessionId, theme, terminalTheme, isVisi
     if (isFocused) {
       inputHandlerRef.current = termRef.current.onData((data) => {
         // Drop automated terminal reports (DA1/DA2/CPR) triggered by replaying historical output
-        if ((joiningRef.current || historyFetchingRef.current) && isTerminalReport(data)) return;
+        if ((replayingRef.current || historyFetchingRef.current) && isTerminalReport(data)) return;
         if (hostBusy()) return; // host is updating — nothing can answer this keystroke
         if (isUserTyping(data)) onInput?.(sessionId);
         bus.emit("input", { sessionId, data });

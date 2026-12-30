@@ -7,6 +7,8 @@
 
 /* theme.css    — @custom-variant dark + @theme (Tailwind token registration) */
 @import "./css/theme.css";
+/* fonts.css    — self-hosted terminal icon font */
+@import "./css/fonts.css";
 /* primitives.css — card / modal / popover / menu-row shells */
 @import "./css/primitives.css";
 /* stage.css    — empty-session poster stage, path ellipsis */
