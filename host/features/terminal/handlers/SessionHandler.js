@@ -3,6 +3,7 @@ import * as daemonClient from "../ptyDaemonClient.js";
 import { getDefaultShell, getDefaultCwd, buildShellEnv, saveSessionBuffer, loadSessionBuffer, deleteSessionBuffer, saveSessionMetadata, saveWorkspaces, loadSessionNote, saveSessionNote, deleteSessionNote, UPLOAD_DIR } from "../ptyHelper.js";
 import { resolveShell, getShellList, SESSION_NAME_MAX, AUTO_NAME_RE, OUTPUT_SLICE_BYTES } from "../constants.js";
 import { createLogger } from "../../../lib/logger.js";
+import { listWeztermPanes } from "../weztermClient.js";
 
 const capsLogger = createLogger("terminal");
 import { detectAgentClis, agentRenameCommand, agentIdFromProcess } from "../agentCatalog.js";
@@ -273,8 +274,13 @@ export function setupSessionHandlers(socket, io, sessions, workspaces, sessionWo
     }
   });
 
-  socket.on("getShells", (callback) => {
-    callback({ platform: process.platform, shells: getShellList() });
+  socket.on("getShells", async (callback) => {
+    const shells = getShellList();
+    const panes = await listWeztermPanes().catch(() => []);
+    if (!panes.length) return callback({ platform: process.platform, shells });
+    // The picker defaults to its first entry — keep the plain shell there.
+    const plain = shells.length ? shells : [{ id: "", label: resolveShell(null).label }];
+    callback({ platform: process.platform, shells: [...plain, ...panes.map(({ id, label }) => ({ id, label }))] });
   });
 
   const listWorkspaces = (callback) => {

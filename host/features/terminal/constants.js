@@ -1,5 +1,5 @@
 // Daemon protocol/code version — bump when daemon behavior changes.
-export const DAEMON_VERSION = "74";
+export const DAEMON_VERSION = "75";
 
 // Staging directory for pasted/attached files before handing to CLI.
 export const UPLOAD_DIR = "/tmp/9remote-uploads";
@@ -30,6 +30,7 @@ export const SHELL_OPTIONS = {
 };
 
 import fs from "fs";
+import { resolveWeztermShell } from "./weztermClient.js";
 
 // Filter Windows shells by binary existence.
 export function getShellList() {
@@ -42,6 +43,8 @@ export function getShellList() {
 }
 
 export function resolveShell(shellId) {
+  const wezterm = resolveWeztermShell(shellId);
+  if (wezterm) return wezterm;
   if (process.platform === "win32") {
     const found = shellId ? SHELL_OPTIONS.win32.find(s => s.id === shellId) : null;
     if (found) return found;
